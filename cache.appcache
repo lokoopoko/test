@@ -1,9 +1,8 @@
 CACHE MANIFEST
-# v1.0 - LOKOMODZ 14.05
+# v1.1 - LOKOMODZ 14.05
 
 CACHE:
 index.html
-load.html
 f.ttf
 rpc_worker.js
 goldhen.bin
