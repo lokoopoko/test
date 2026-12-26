@@ -2749,20 +2749,18 @@
       avisoCache("ATUALIZADO (100%)! Feche o navegador e abra novamente.", "#00ff88");
     }, false);
     ac.addEventListener("noupdate", function () {
-      avisoCache("Cache offline OK - iniciando GoldHEN...", "#f5d36c");
-      setTimeout(dispararGoldHEN, 50);
+      dispararGoldHEN();
     }, false);
     ac.addEventListener("error", function () {
       if (baixandoCache) {
         avisoCache("ERRO AO SALVAR CACHE OFFLINE", "#ff5c5c");
       } else {
-        avisoCache("Modo offline ativo - iniciando GoldHEN...", "#f5d36c");
-        setTimeout(dispararGoldHEN, 50);
+        dispararGoldHEN();
       }
     }, false);
   }
 
-  document.addEventListener("DOMContentLoaded", function () { setTimeout(dispararGoldHEN, 50);
+  document.addEventListener("DOMContentLoaded", function () { setTimeout(dispararGoldHEN, 20);
   }, false);
 })();
 </script>
