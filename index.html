@@ -1,0 +1,170 @@
+<!DOCTYPE html><html lang="pt-BR" manifest="cache.appcache"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LOKOMODZ | PS4 14.05</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#070604;color:#f3e5be;
+  font:14px/1.7 "Courier New",Courier,monospace;
+  display:flex;align-items:center;justify-content:center}
+#w{width:100%;max-width:520px;padding:24px;border:1px solid #4a3a14;background:#0c0a05}
+.brand{font-size:13px;font-weight:bold;letter-spacing:.25em;text-transform:uppercase;
+  color:#f5d36c;margin-bottom:22px;display:flex;align-items:center}
+.brand img{width:28px;height:28px;border-radius:50%;margin-right:12px;
+  object-fit:cover;border:1px solid #d4af37;background:#000}
+hr{border:none;border-top:1px solid #3a2d10;margin:14px 0}
+.row{display:flex;justify-content:space-between;min-height:24px;
+  align-items:baseline;gap:8px}
+.lbl{color:#9e8544;white-space:nowrap;min-width:80px}
+.val{text-align:right;word-break:break-all;color:#f3e5be}
+.ok{color:#f5d36c;font-weight:bold}
+.warn{color:#e6a817}
+.err{color:#ff5c5c}
+.dim{color:#756334}
+#picker{margin-top:24px;display:none}
+.ptitle{font-size:11px;letter-spacing:.25em;text-transform:uppercase;
+  color:#b89c4f;margin-bottom:14px;text-align:center}
+.btns{display:flex;gap:12px}
+.btn{flex:1;padding:14px 0;background:#d4af37;color:#070604;border:1px solid #f5d36c;
+  font:bold 13px/1 "Courier New",Courier,monospace;
+  cursor:pointer;text-transform:uppercase;letter-spacing:.1em;text-align:center}
+.btn:hover:not(:disabled){background:#f5d36c}
+.btn.ghost{background:#0c0a05;color:#f5d36c;border:1px solid #6b541b}
+.btn.ghost:hover:not(:disabled){border-color:#d4af37;color:#fff0a8}
+.btn:focus:not(:disabled),.btn.ghost:focus:not(:disabled){outline:2px solid #f5d36c;outline-offset:2px}
+#note{margin-top:18px;font-size:11px;color:#8f7a42;min-height:18px;text-align:center}
+</style>
+</head>
+<body>
+<div id="w">
+  <div class="brand">
+    <img src="images/LOKOMODZ.jpg" alt="LOKOMODZ" onerror="this.style.display='none'">
+    LOKOMODZ | PS4 14.05
+  </div>
+  <div class="row"><span class="lbl">Firmware</span><span class="val" id="v-fw">detectando...</span></div>
+  <div class="row"><span class="lbl">Suporte</span><span class="val" id="v-sup">—</span></div>
+  <div class="row"><span class="lbl">Status</span><span class="val" id="v-st">detectando firmware...</span></div>
+  <div class="row"><span class="lbl">Cache</span><span class="val" id="v-cache">—</span></div>
+  <hr>
+  <div id="picker">
+    <div class="ptitle" id="picker-title">Pronto</div>
+    <div class="btns" id="btn-container"></div>
+  </div>
+  <div id="note"></div>
+</div>
+
+<script>
+(function () {
+    function $(id) { return document.getElementById(id); }
+    function set(id, txt, cls) {
+        var e = $(id);
+        if (e) { e.textContent = txt; e.className = "val" + (cls ? " " + cls : ""); }
+    }
+    function setState(t, c) {
+        var cls = c === "warn" ? "warn" : (c === "bad" || c === "err") ? "err" : c === "ok" ? "ok" : "";
+        set("v-st", t, cls);
+    }
+    function setCache(t, ok) { set("v-cache", t, ok ? "ok" : "dim"); }
+
+    var key = null, fwnum = null;
+    var m = /PlayStation\s+4[\/ ](\d+)\.(\d+)/.exec(navigator.userAgent);
+    if (m) {
+        var ms = parseInt(m[2], 16).toString(16);
+        if (ms.length < 2) ms = "0" + ms;
+        key = m[1] + "." + ms;
+        fwnum = parseInt(m[1], 10) * 100 + parseInt(ms, 10);
+    }
+
+    var forced = location.search.indexOf("force=1") !== -1;
+    var supported = forced || fwnum === 1405;
+
+    set("v-fw", key || "Nao e um PS4", key ? "ok" : "err");
+    set("v-sup", supported ? "Suportado" : "Nao suportado", supported ? "ok" : "err");
+    setState("verificando...");
+
+    function go() {
+        setState("carregando GoldHEN...", "warn");
+        location.replace("load.html");
+    }
+
+    function showPicker(isSupported) {
+        var picker = $("picker");
+        var container = $("btn-container");
+        var ptitle = $("picker-title");
+        picker.style.display = "block";
+        container.innerHTML = "";
+
+        var btn = document.createElement("button");
+        if (!isSupported) {
+            setState("Firmware nao suportado", "err");
+            ptitle.textContent = "FW " + (key || "desconhecido") + " nao suportado";
+            btn.className = "btn ghost";
+            btn.textContent = "Executar mesmo assim";
+        } else {
+            setState("Pronto", "ok");
+            ptitle.textContent = "Pressione X para ativar";
+            btn.className = "btn";
+            btn.textContent = "Ativar GoldHEN";
+        }
+        btn.onclick = go;
+        container.appendChild(btn);
+        btn.focus();
+    }
+
+    function promptReload() {
+        setState("Atualizacao pronta", "warn");
+        var picker = $("picker");
+        var container = $("btn-container");
+        var ptitle = $("picker-title");
+        picker.style.display = "block";
+        ptitle.textContent = "Cache atualizado";
+        container.innerHTML = "";
+
+        var btn = document.createElement("button");
+        btn.className = "btn";
+        btn.textContent = "Recarregar pagina";
+        btn.onclick = function () { location.reload(); };
+        container.appendChild(btn);
+        btn.focus();
+    }
+
+    var ac = window.applicationCache;
+    function cacheReady() { setCache("Offline OK", true); showPicker(supported); }
+    function cacheError() {
+        if (ac && ac.status === ac.IDLE) return cacheReady();
+        setCache("Indisponivel", false);
+        showPicker(supported);
+    }
+    function cacheUpdated() {
+        try { ac.swapCache(); } catch (e) {}
+        setCache("Atualizado", true);
+        promptReload();
+    }
+    function cacheDownloading() {
+        setCache("Baixando...", false);
+        $("picker").style.display = "none";
+    }
+
+    if (!ac) {
+        setCache("Nao suportado", false);
+        showPicker(supported);
+    } else {
+        ac.addEventListener("downloading", cacheDownloading, false);
+        ac.addEventListener("progress", function (e) {
+            if (e && e.total) setCache("Baixando " + Math.round(e.loaded / e.total * 100) + "%", false);
+        }, false);
+        ac.addEventListener("cached", cacheReady, false);
+        ac.addEventListener("noupdate", cacheReady, false);
+        ac.addEventListener("updateready", cacheUpdated, false);
+        ac.addEventListener("error", cacheError, false);
+        ac.addEventListener("obsolete", cacheError, false);
+
+        if (ac.status === ac.UPDATEREADY) cacheUpdated();
+        else if (ac.status === ac.IDLE) cacheReady();
+        else if (ac.status === ac.DOWNLOADING) cacheDownloading();
+        else if (!navigator.onLine || ac.status === ac.OBSOLETE) cacheError();
+        else setCache("Verificando...", false);
+    }
+})();
+</script>
+</body></html>
