@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-br" manifest="cache.appcache">
+<head>
+<meta charset="utf-8">
+<title>LOKO-MODZ Host | 9.XX - 14.05</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#060503;color:#f5ecd0;
+  font:14px/1.7 "Courier New",Courier,monospace;
+  display:flex;align-items:center;justify-content:center}
+#w{width:100%;max-width:540px;padding:0 24px}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+.brand{font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:#d4af37}
+select#lang-sel{background:#120e05;color:#f3d27a;border:1px solid #6b5314;
+  padding:6px 10px;font:12px/1 "Courier New",Courier,monospace;cursor:pointer}
+select#lang-sel:focus{outline:2px solid #f3d27a;outline-offset:2px}
+
+hr{border:none;border-top:1px solid #2b2109;margin:14px 0}
+.row{display:flex;justify-content:space-between;min-height:24px;align-items:baseline;gap:8px}
+.lbl{color:#9a8447;white-space:nowrap;min-width:90px}
+.val{text-align:right;word-break:break-all}
+
+.ok{color:#f3d27a}
+.warn{color:#ffb830}
+.err{color:#ff5252}
+.dim{color:#6f5e32}
+
+#picker{margin-top:24px;display:none}
+.ptitle{font-size:11px;letter-spacing:.22em;text-transform:uppercase;
+  color:#b8973d;margin-bottom:14px;text-align:center}
+.btns{display:flex;gap:12px}
+.btn{flex:1;padding:14px 0;background:linear-gradient(180deg,#f3d27a,#c59b27);
+  color:#090703;border:1px solid #f3d27a;
+  font:bold 13px/1 "Courier New",Courier,monospace;cursor:pointer;
+  text-transform:uppercase;letter-spacing:.1em;text-align:center}
+.btn:hover:not(:disabled){background:linear-gradient(180deg,#fae29c,#d4af37)}
+.btn.ghost{background:#0b0904;color:#e5c365;border:1px solid #7d6119}
+.btn.ghost:hover:not(:disabled){border-color:#d4af37;color:#fff0be}
+.btn:focus:not(:disabled),.btn.ghost:focus:not(:disabled){outline:2px solid #fff0be;outline-offset:2px}
+.btn:disabled{background:#15120a;color:#5e5028;border-color:#261f0e;cursor:not-allowed}
+#note{margin-top:16px;font-size:11px;color:#8c773e;min-height:18px;text-align:center}
+</style>
+</head>
+<body>
+<div id="w">
+  <div class="top">
+    <div class="brand">LOKO-MODZ | 9.XX - 14.05</div>
+    <select id="lang-sel" aria-label="Language"></select>
+  </div>
+
+  <div class="row"><span class="lbl" data-i18n="fw">Firmware</span><span class="val" id="v-fw">detecting...</span></div>
+  <div class="row"><span class="lbl" data-i18n="support">Support</span><span class="val" id="v-sup">—</span></div>
+  <div class="row"><span class="lbl" data-i18n="status">Status</span><span class="val" id="v-st">detecting firmware...</span></div>
+  <div class="row"><span class="lbl" data-i18n="cache">Cache</span><span class="val" id="v-cache">—</span></div>
+  <hr>
+
+  <div id="picker">
+    <div class="ptitle" id="picker-title">Ready</div>
+    <div class="btns" id="btn-container"></div>
+  </div>
+  <div id="note"></div>
+</div>
+
+<script src="js/i18n.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  function $(id) { return document.getElementById(id); }
+
+  function set(id, txt, cls) {
+    var e = $(id);
+    if (e) {
+      e.textContent = txt;
+      e.className = "val" + (cls ? " " + cls : "");
+    }
+  }
+
+  function setState(txt, level) {
+    var cls = level === "warn" ? "warn" : level === "bad" ? "err" : level === "ok" ? "ok" : "";
+    set("v-st", txt, cls);
+  }
+
+  function setCache(txt, ok) {
+    set("v-cache", txt, ok ? "ok" : "dim");
+  }
+
+  function parseQuery(str) {
+    var out = {};
+    if (!str) return out;
+    str = str.replace(/^[?#]/, "");
+    var parts = str.split("&");
+    for (var i = 0; i < parts.length; i++) {
+      if (!parts[i]) continue;
+      var eq = parts[i].indexOf("=");
+      var k = eq >= 0 ? decodeURIComponent(parts[i].slice(0, eq)) : decodeURIComponent(parts[i]);
+      var v = eq >= 0 ? decodeURIComponent(parts[i].slice(eq + 1)) : "";
+      out[k] = v;
+    }
+    return out;
+  }
+
+  function buildQuery(obj) {
+    var pairs = [];
+    for (var k in obj) {
+      if (Object.prototype.hasOwnProperty.call(obj, k)) {
+        pairs.push(encodeURIComponent(k) + "=" + encodeURIComponent(obj[k]));
+      }
+    }
+    return pairs.join("&");
+  }
+
+  var SUPPORTED = {
+    900: 1, 903: 1, 904: 1, 950: 1, 951: 1, 960: 1,
+    1001: 1, 1100: 1, 1150: 1, 1152: 1, 1200: 1, 1202: 1,
+    1250: 1, 1252: 1,
+    1300: 1, 1302: 1, 1304: 1, 1350: 1, 1352: 1,
+    1400: 1, 1402: 1, 1404: 1, 1405: 1
+  };
+
+  var opts = parseQuery(location.search);
+  var hashOpts = parseQuery(location.hash);
+  for (var hk in hashOpts) {
+    if (Object.prototype.hasOwnProperty.call(hashOpts, hk) && opts[hk] == null) {
+      opts[hk] = hashOpts[hk];
+    }
+  }
+
+  var key = null, fwnum = null;
+  var m = /PlayStation\s+4[\/ ](\d+)\.(\d+)/.exec(navigator.userAgent);
+  if (m) {
+    var ms = parseInt(m[2], 16).toString(16);
+    if (ms.length < 2) ms = "0" + ms;
+    key = m[1] + "." + ms;
+    fwnum = parseInt(m[1], 10) * 100 + parseInt(ms, 10);
+  }
+
+  var forced = opts.force === "1";
+  var supported = forced || (fwnum !== null && SUPPORTED[fwnum] === 1);
+
+  lmFillLangSelect($("lang-sel"));
+  lmApply();
+
+  set("v-fw", key || lmT("not_ps4"), key ? "ok" : "err");
+  set("v-sup", supported ? lmT("supported") : lmT("not_supported"), supported ? "ok" : "err");
+  setState(lmT("detecting_fw"));
+
+  function go(payload) {
+    setState(lmT("loading"), "warn");
+    var next = parseQuery(location.search);
+    if (payload) next.payload = payload;
+    var qs = buildQuery(next);
+    location.replace("load.html" + (qs ? "#" + qs : ""));
+  }
+
+  function showPicker(isSupported) {
+    var picker = $("picker");
+    var container = $("btn-container");
+    var ptitle = $("picker-title");
+
+    picker.style.display = "block";
+    container.innerHTML = "";
+
+    if (!isSupported) {
+      setState(lmT("unsupported_fw"), "err");
+      ptitle.textContent = lmT("unsupported_title", { fw: (key || "unknown") });
+
+      var btn = document.createElement("button");
+      btn.className = "btn ghost";
+      btn.textContent = lmT("run_anyway");
+      btn.onclick = function () { go(); };
+      container.appendChild(btn);
+      btn.focus();
+      return;
+    }
+
+    setState(lmT("ready"), "ok");
+    ptitle.textContent = lmT("choose_payload");
+
+    var btnGH = document.createElement("button");
+    btnGH.className = "btn";
+    btnGH.textContent = lmT("goldhen");
+    btnGH.setAttribute("tabindex", "1");
+    btnGH.onclick = function () { go("goldhen"); };
+
+    var btnHen = document.createElement("button");
+    btnHen.className = "btn ghost";
+    btnHen.textContent = lmT("hen");
+    btnHen.setAttribute("tabindex", "2");
+    btnHen.onclick = function () { go("hen"); };
+
+    container.appendChild(btnGH);
+    container.appendChild(btnHen);
+    btnGH.focus();
+
+    function handleNav(e) {
+      var focused = document.activeElement;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+        e.preventDefault();
+        if (focused === btnGH && !btnHen.disabled) btnHen.focus();
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (focused === btnHen && !btnGH.disabled) btnGH.focus();
+      }
+    }
+
+    btnGH.addEventListener("keydown", handleNav, false);
+    btnHen.addEventListener("keydown", handleNav, false);
+  }
+
+  function promptReload() {
+    setState(lmT("update_ready"), "warn");
+    var picker = $("picker");
+    var container = $("btn-container");
+    var ptitle = $("picker-title");
+
+    picker.style.display = "block";
+    ptitle.textContent = lmT("cache_updated_title");
+    container.innerHTML = "";
+
+    var btn = document.createElement("button");
+    btn.className = "btn";
+    btn.textContent = lmT("reload_page");
+    btn.onclick = function () { location.reload(); };
+    container.appendChild(btn);
+    btn.focus();
+  }
+
+  var ac = window.applicationCache;
+
+  function cacheReady() {
+    setCache(lmT("cache_cached"), true);
+    showPicker(supported);
+  }
+  function cacheError() {
+    if (ac && ac.status === ac.IDLE) return cacheReady();
+    setCache(lmT("cache_unavailable"), false);
+    showPicker(supported);
+  }
+  function cacheUpdated() {
+    try { if (ac && ac.status === ac.UPDATEREADY) ac.swapCache(); } catch (e) {}
+    setCache(lmT("cache_updated"), true);
+    promptReload();
+  }
+  function cacheDownloading() {
+    setCache(lmT("cache_downloading"), false);
+    $("picker").style.display = "none";
+  }
+
+  if (!ac) {
+    setCache(lmT("cache_unsupported"), false);
+    showPicker(supported);
+  } else {
+    ac.addEventListener("downloading", cacheDownloading, false);
+    ac.addEventListener("progress", function (e) {
+      if (e && e.total) {
+        setCache(lmT("cache_progress", { n: Math.round(e.loaded / e.total * 100) }), false);
+      }
+    }, false);
+    ac.addEventListener("cached", cacheReady, false);
+    ac.addEventListener("noupdate", cacheReady, false);
+    ac.addEventListener("updateready", cacheUpdated, false);
+    ac.addEventListener("error", cacheError, false);
+    ac.addEventListener("obsolete", cacheError, false);
+
+    if (ac.status === ac.UPDATEREADY) cacheUpdated();
+    else if (ac.status === ac.IDLE) cacheReady();
+    else if (ac.status === ac.DOWNLOADING) cacheDownloading();
+    else if (!navigator.onLine || ac.status === ac.OBSOLETE) cacheError();
+    else setCache(lmT("cache_checking"), false);
+  }
+
+  window.lmOnLangChange = function () {
+    set("v-fw", key || lmT("not_ps4"), key ? "ok" : "err");
+    set("v-sup", supported ? lmT("supported") : lmT("not_supported"), supported ? "ok" : "err");
+    if ($("picker") && $("picker").style.display !== "none"
+        && $("picker-title").textContent !== lmT("cache_updated_title")) {
+      showPicker(supported);
+    }
+  };
+})();
+</script>
+</body>
+</html>
